@@ -63,7 +63,7 @@ container interpret {
 
     i32        jmp;
     bool       jmp_active;
-    i8         cmt;
+    bool       cmt;
 
     @[self] @[abi]
     function init(ptr interpret self, ptr file f) -> bool;

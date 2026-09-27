@@ -36,7 +36,7 @@ function interpret::init(ptr interpret self, ptr file f) -> bool {
     self.func_scope = 0 as i32;
     self.jmp        = 0 as i32;
     self.jmp_active = 0;
-    self.cmt        = 0;
+    self.cmt        = false;
 
     i32 idx = 0 as i32;
     while idx < LINE_SIZE; {
@@ -90,7 +90,7 @@ function interpret::interpret(ptr interpret self) -> i0 {
     self.tokenizer.set(ref self.code, self.code_size);
     i32 curr = self.tokenizer.next();
     while curr >= 0; {
-        if curr == COMMENT_CHAR; self.cmt = (not self.cmt) as i8;
+        if curr == COMMENT_CHAR; self.cmt = not self.cmt;
         else {
             if not self.cmt; {
                 if self.jmp_active; {
