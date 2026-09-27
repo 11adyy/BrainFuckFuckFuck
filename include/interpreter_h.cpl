@@ -4,6 +4,7 @@
 #include <stdio_h.cpl>
 #include <stdlib_h.cpl>
 #include <unistd_h.cpl>
+#include <stdbool_h.cpl>
 #include "token_h.cpl"
 
 #define LINE_SIZE   10000
@@ -11,23 +12,19 @@
 #define SCOPE_STACK 10
 
 container char {
-    @[inline(always)]
-    function is_label(i32 c) -> i8 {
+    @[inline(always)] function is_label(i32 c) -> i8 {
         (c >= 'a' && c <= 'z') as i8
     }
 
-    @[inline(always)]
-    function is_digit(i32 c) -> i8 {
+    @[inline(always)] function is_digit(i32 c) -> i8 {
         (c >= '0' && c <= '9') as i8
     }
 
-    @[inline(always)]
-    function label_index(i32 c) -> i32 {
+    @[inline(always)] function label_index(i32 c) -> i32 {
         c - 'a'
     }
 
-    @[inline(always)]
-    function digit_index(i32 c) -> i32 {
+    @[inline(always)] function digit_index(i32 c) -> i32 {
         c - '0'
     }
 }
@@ -42,29 +39,37 @@ container func {
     i32 pos;
     arr line[LINE_SIZE, i32];
 
-    @[self]
-    function clear(ptr func self) -> i0;
+    @[self] function clear(ptr func self) -> i0;
+}
+
+container lb_store {
+    arr storage[LABELS_SIZE, i64];
+
+    @[self] function init(ptr lb_store self) -> i0;
+    @[self] function register(ptr lb_store self, i32 src, i64 dst) -> i0;
 }
 
 container interpret {
-    token_line tokenizer;
+    tokenizer  tokenizer;
 
     u64        code_size;
     arr        code[LINE_SIZE, i8];
     arr        brackets[LINE_SIZE, i64];
     arr        bracket_stack[LINE_SIZE, i64];
-    arr        labels[LABELS_SIZE, i64];
+    lb_store   labels;
 
     i32        func_scope;
     arr        funcs[SCOPE_STACK, func];
 
     i32        jmp;
-    i8         jmp_active;
+    bool       jmp_active;
     i8         cmt;
 
-    @[self] function init(ptr interpret self) -> i0;
+    @[self] @[abi]
+    function init(ptr interpret self, ptr file f) -> bool;
     @[self] function setup(ptr interpret self) -> i0;
-    @[self] function interpret(ptr interpret self) -> i0;
+    @[self] @[abi]
+    function interpret(ptr interpret self) -> i0;
 }
 
 #endif

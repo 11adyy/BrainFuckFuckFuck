@@ -1,41 +1,44 @@
 #include "../include/interpreter_h.cpl"
 
-function _register_label(ptr interpret self, i32 curr) -> i0 {
-    if not char::is_label(curr); return;
-    i32 idx = char::label_index(curr);
-    if self.labels[idx] < 0; {
-        self.labels[idx] = self.tokenizer.pos;
+function lb_store::init(ptr lb_store self) -> i0 {
+    i32 idx = 0 as i32;
+    while idx < LABELS_SIZE; {
+        self.storage[idx] = -1;
+        idx += 1;
     }
+}
+
+function lb_store::register(ptr lb_store self, i32 src, i64 dst) -> i0 {
+    if not char::is_label(src); return;
+    src = char::label_index(src);
+    if self.storage[src] < 0; self.storage[src] = dst;
 }
 
 function func::clear(ptr func self) -> i0 {
     self.raddr = 0 as i64;
-    self.ret   = 0;
-    self.pos   = 0;
+    self.ret   = 0 as i32;
+    self.pos   = 0 as i32;
 
-    i32 idx = 0;
+    i32 idx = 0 as i32;
     while idx < 10; {
-        self.args[idx] = 0;
+        self.args[idx] = 0 as i32;
         idx += 1;
     }
 
-    idx = 0;
+    idx = 0 as i32;
     while idx < LINE_SIZE; {
-        self.line[idx] = 0;
+        self.line[idx] = 0 as i32;
         idx += 1;
     }
 }
 
-function interpret::init(ptr interpret self) -> i0 {
-    self.code_size  = 0 as u64;
-    self.func_scope = 0;
-    self.jmp        = 0;
+function interpret::init(ptr interpret self, ptr file f) -> bool {
+    self.func_scope = 0 as i32;
+    self.jmp        = 0 as i32;
     self.jmp_active = 0;
     self.cmt        = 0;
 
-    self.tokenizer.set(0 as ptr i8, 0 as u64);
-
-    i32 idx = 0;
+    i32 idx = 0 as i32;
     while idx < LINE_SIZE; {
         self.code[idx]          = 0;
         self.brackets[idx]      = 0 as i64;
@@ -43,32 +46,27 @@ function interpret::init(ptr interpret self) -> i0 {
         idx += 1;
     }
 
-    idx = 0;
-    while idx < LABELS_SIZE; {
-        self.labels[idx] = -1;
-        idx += 1;
-    }
+    self.code_size = f.read(ref self.code, LINE_SIZE);
+    if self.code_size <= 0; return false;
 
-    idx = 0;
+    self.labels.init();
+
+    idx = 0 as i32;
     while idx < SCOPE_STACK; {
         self.funcs[idx].clear();
         idx += 1;
     }
+
+    true
 }
 
 function interpret::setup(ptr interpret self) -> i0 {
-    i32 idx = 0;
-    while idx < LABELS_SIZE; {
-        self.labels[idx] = -1;
-        idx += 1;
-    }
+    self.labels.init();
+    i32 stack_pos = 0 as i32;
 
-    i32 stack_pos = 0;
-
-    idx = 0;
+    i32 idx = 0 as i32;
     while idx < self.code_size as i32; {
-        @[no_fall]
-        @[straight]
+        @[no_fall] @[straight]
         switch self.code[idx]; {
             case LOOP_INIT_CHAR; {
                 self.bracket_stack[stack_pos] = idx as i64;
@@ -96,25 +94,29 @@ function interpret::interpret(ptr interpret self) -> i0 {
         else {
             if not self.cmt; {
                 if self.jmp_active; {
-                    _register_label(self, curr);
-                    if char::is_label(curr) as i32 && char::label_index(curr) == self.jmp; {
-                        self.jmp_active = 0;
-                    }
+                    self.labels.register(curr, self.tokenizer.pos);
+                    if
+                        char::is_label(curr) as i32 &&
+                        char::label_index(curr) == self.jmp;
+                    self.jmp_active = false;
                 }
                 else {
                     ptr func cfunc = ref self.funcs[self.func_scope];
-                    i8 default_path = 0;
+                    bool default_path = false;
 
                     @[no_fall]
                     switch curr; {
-                        case MOVEL_CARRIAGE_CHAR; { cfunc.pos -= 1;                                }
-                        case MOVER_CARRIAGE_CHAR; { cfunc.pos += 1;                                }
-                        case STDOUT_CHAR;         { printf(ref "%c", cfunc.line[cfunc.pos]) as i0; fflush(stdout); }
-                        case STDIN_CHAR;          { cfunc.line[cfunc.pos] = getc(stdin);           }
-                        case INCREMENT_CHAR;      { cfunc.line[cfunc.pos] += 1;                    }
-                        case DECREMENT_CHAR;      { cfunc.line[cfunc.pos] -= 1;                    }
-                        case RESET_CELL;          { cfunc.line[cfunc.pos] = 0;                     }
-                        case GET_RET;             { cfunc.line[cfunc.pos] = cfunc.ret;             }
+                        case MOVEL_CARRIAGE_CHAR; cfunc.pos -= 1;
+                        case MOVER_CARRIAGE_CHAR; cfunc.pos += 1;
+                        case STDIN_CHAR;          cfunc.line[cfunc.pos] = getc(stdin);
+                        case INCREMENT_CHAR;      cfunc.line[cfunc.pos] += 1;
+                        case DECREMENT_CHAR;      cfunc.line[cfunc.pos] -= 1;
+                        case RESET_CELL;          cfunc.line[cfunc.pos] = 0 as i32;
+                        case GET_RET;             cfunc.line[cfunc.pos] = cfunc.ret;
+                        case STDOUT_CHAR; {
+                            printf(ref "%c", cfunc.line[cfunc.pos]) as i0;
+                            fflush(stdout);
+                        }
                         case LOOP_INIT_CHAR; {
                             if not cfunc.line[cfunc.pos]; {
                                 self.tokenizer.pos = self.brackets[self.tokenizer.pos];
@@ -139,12 +141,10 @@ function interpret::interpret(ptr interpret self) -> i0 {
                             curr = self.tokenizer.next();
                             if char::is_label(curr); {
                                 i32 idx = char::label_index(curr);
-                                if self.labels[idx] >= 0; {
-                                    self.tokenizer.pos = self.labels[idx];
-                                }
+                                if self.labels.storage[idx] >= 0; self.tokenizer.pos = self.labels.storage[idx];
                                 else {
-                                    self.jmp = idx;
-                                    self.jmp_active = 1;
+                                    self.jmp        = idx;
+                                    self.jmp_active = true;
                                 }
                             }
                         }
@@ -155,10 +155,10 @@ function interpret::interpret(ptr interpret self) -> i0 {
                                 self.func_scope + 1 < SCOPE_STACK; 
                             {
                                 i32 idx = char::label_index(curr);
-                                if self.labels[idx] >= 0; {
+                                if self.labels.storage[idx] >= 0; {
                                     self.funcs[self.func_scope].raddr = self.tokenizer.pos;
                                     self.func_scope += 1;
-                                    self.tokenizer.pos = self.labels[idx];
+                                    self.tokenizer.pos = self.labels.storage[idx];
                                 }
                             }
                         }
@@ -167,13 +167,9 @@ function interpret::interpret(ptr interpret self) -> i0 {
                             if 
                                 self.func_scope > 0 &&
                                 char::is_digit(curr);
-                            {
-                                cfunc.line[cfunc.pos] = self.funcs[self.func_scope - 1].args[char::digit_index(curr)];
-                            }
+                            cfunc.line[cfunc.pos] = self.funcs[self.func_scope - 1].args[char::digit_index(curr)];
                         }
-                        default {
-                            default_path = 1;
-                        }
+                        default default_path = true;
                     }
 
                     if default_path; {
@@ -181,7 +177,7 @@ function interpret::interpret(ptr interpret self) -> i0 {
                             self.funcs[self.func_scope].args[char::digit_index(curr)] = cfunc.line[cfunc.pos];
                         }
 
-                        _register_label(self, curr);
+                        self.labels.register(curr, self.tokenizer.pos);
                     }
                 }
             }

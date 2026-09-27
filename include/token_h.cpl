@@ -1,35 +1,15 @@
 #ifndef TOKEN_H_
 #define TOKEN_H_ 0
 
-:/ base /:
-#define INCREMENT_CHAR      '+'
-#define DECREMENT_CHAR      '-'
-#define MOVER_CARRIAGE_CHAR '>'
-#define MOVEL_CARRIAGE_CHAR '<'
-#define LOOP_INIT_CHAR      '['
-#define LOOP_CLOSE_CHAR     ']'
-#define STDIN_CHAR          ','
-#define STDOUT_CHAR         '.'
+#include "dict_h.cpl"
 
-:/ ++ /:
-#define COMMENT_CHAR        '/'
-#define TERMINATE_CHAR      '!'
-#define RESET_CELL          '*'
-#define JUMP_CHAR           '^'
-
-#define CALL_CHAR           '&'
-#define GET_ARG             '#'
-#define GET_RET             '$'
-
-#define DEBUG_CHAR          '?'
-
-container token_line {
+container tokenizer {
     ptr i8 buffer;
     u64    buffer_size;
     i64    pos;
 
-    @[self] function set(ptr token_line self, ptr i8 buffer, u64 bsize) -> i0;
-    @[self] function next(ptr token_line self) -> i32;
+    @[self] function set(ptr tokenizer self, ptr i8 buffer, u64 bsize) -> i0;
+    @[self] function next(ptr tokenizer self) -> i32;
 }
 
 #endif

@@ -15,7 +15,7 @@ $(CPL_TARGET): $(CPL_SRC) include/token_h.cpl include/interpreter_h.cpl Makefile
 	$(CPLC) $(CPLC_FLAGS) -I $(INCLUDE) --output $(CPL_TARGET) $(CPL_SRC)
 
 test: $(CPL_TARGET)
-	$(PYTHON) tests/run_tests.py --no-build --binary ./$(CPL_TARGET)
+	$(PYTHON) tests/run_tests.py --no-build --binary ./$(CPL_TARGET) && make clean
 
 test-raw: $(CPL_TARGET)
 	$(PYTHON) tests/run_tests.py --no-build --binary ./$(CPL_TARGET) --prefix raw_

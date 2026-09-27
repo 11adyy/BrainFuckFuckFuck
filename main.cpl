@@ -8,28 +8,15 @@ start(i32 argc, ptr ptr i8 argv) {
         exit 1;
     }
 
-    ptr FILE fp = fopen(argv[1], ref "r");
-    if not fp; {
+    ptr file f = file::open(argv[1], ref "r");
+    defer f.close();
+    if not f; {
         fprintf(stderr, ref "File: %s isn't found!\n", argv[1]);
         exit 1;
     }
 
-    inter.init();
-
-    inter.code_size = fread(ref inter.code, 1 as u64, LINE_SIZE as u64, fp);
-    if inter.code_size <= 0; {
-        close(fp);
-        exit 1;
-    }
-
-    if inter.code_size > LINE_SIZE as u64; {
-        close(fp);
-        exit 2;
-    }
-
+    if not inter.init(f); exit 1;
     inter.setup();
     inter.interpret();
-
-    close(fp);
     exit 0;
 }
